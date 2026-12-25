@@ -30,15 +30,15 @@ static NSDictionary *LGDefaultConfig(void) {
         @"glassInteractive": @YES,
         @"glassTint": [NSNull null],
         @"backgroundAlpha": @0.0,
-        @"legacyBackgroundAlpha": @0.15,
+        @"legacyBackgroundAlpha": @0.08,
         @"usePrivateBackdrop": @YES,
-        @"blurRadius": @24.0,
-        @"saturation": @1.8,
+        @"blurRadius": @28.0,
+        @"saturation": @2.0,
         @"legacyMaterial": @"systemUltraThinMaterial",
-        @"borderWidth": @0.6,
-        @"borderOpacityDark": @0.26,
-        @"borderOpacityLight": @0.16,
-        @"highlightOpacity": @0.14,
+        @"borderWidth": @0.8,
+        @"borderOpacityDark": @0.35,
+        @"borderOpacityLight": @0.20,
+        @"highlightOpacity": @0.20,
         @"continuousCorners": @YES,
         @"scanDebounce": @0.08,
         @"debugLog": @NO,
@@ -77,6 +77,7 @@ static UIColor * _Nullable LGColorFromHex(NSString *hex) {
 }
 
 @implementation LGConfig {
+    NSString *_storageDir;
     BOOL _enabled;
     LGRole _enabledRoles;
     BOOL _forceMaterial;
@@ -114,6 +115,7 @@ static UIColor * _Nullable LGColorFromHex(NSString *hex) {
 }
 
 - (void)loadFromStorageDir:(NSString *)storageDir {
+    _storageDir = [storageDir copy];
     NSDictionary *defaults = LGDefaultConfig();
     NSFileManager *fm = [NSFileManager defaultManager];
     if (![fm fileExistsAtPath:storageDir]) {
@@ -160,15 +162,15 @@ static UIColor * _Nullable LGColorFromHex(NSString *hex) {
     id tint = dict[@"glassTint"];
     _glassTint = [tint isKindOfClass:[NSString class]] ? LGColorFromHex(tint) : nil;
     _backgroundAlpha = MIN(MAX(LGCGFloatValue(dict, @"backgroundAlpha", 0.0), 0.0), 1.0);
-    _legacyBackgroundAlpha = MIN(MAX(LGCGFloatValue(dict, @"legacyBackgroundAlpha", 0.15), 0.0), 1.0);
+    _legacyBackgroundAlpha = MIN(MAX(LGCGFloatValue(dict, @"legacyBackgroundAlpha", 0.08), 0.0), 1.0);
     _usePrivateBackdrop = LGBool(dict, @"usePrivateBackdrop", YES);
-    _blurRadius = LGCGFloatValue(dict, @"blurRadius", 24.0);
-    _saturation = LGCGFloatValue(dict, @"saturation", 1.8);
+    _blurRadius = LGCGFloatValue(dict, @"blurRadius", 28.0);
+    _saturation = LGCGFloatValue(dict, @"saturation", 2.0);
     _legacyMaterial = LGString(dict, @"legacyMaterial", @"systemUltraThinMaterial");
-    _borderWidth = LGCGFloatValue(dict, @"borderWidth", 0.6);
-    _borderOpacityDark = LGCGFloatValue(dict, @"borderOpacityDark", 0.26);
-    _borderOpacityLight = LGCGFloatValue(dict, @"borderOpacityLight", 0.16);
-    _highlightOpacity = LGCGFloatValue(dict, @"highlightOpacity", 0.14);
+    _borderWidth = LGCGFloatValue(dict, @"borderWidth", 0.8);
+    _borderOpacityDark = LGCGFloatValue(dict, @"borderOpacityDark", 0.35);
+    _borderOpacityLight = LGCGFloatValue(dict, @"borderOpacityLight", 0.20);
+    _highlightOpacity = LGCGFloatValue(dict, @"highlightOpacity", 0.20);
     _continuousCorners = LGBool(dict, @"continuousCorners", YES);
     _debugLog = LGBool(dict, @"debugLog", NO);
     _scanDebounce = MAX(LGCGFloatValue(dict, @"scanDebounce", 0.08), 0.01);
@@ -180,6 +182,10 @@ static UIColor * _Nullable LGColorFromHex(NSString *hex) {
 
 - (BOOL)shouldUseLiquidGlass {
     return !_forceMaterial && NSClassFromString(@"UIGlassEffect") != nil;
+}
+
+- (NSString *)storagePathForFile:(NSString *)name {
+    return [_storageDir stringByAppendingPathComponent:name];
 }
 
 @end

@@ -21,6 +21,7 @@ NSString *LGRoleName(LGRole role);
 
 @interface LGConfig : NSObject
 
+@property (nonatomic, copy, readonly) NSString *storageDir;
 @property (nonatomic, assign, readonly) BOOL enabled;
 @property (nonatomic, assign, readonly) LGRole enabledRoles;
 @property (nonatomic, assign, readonly) BOOL forceMaterial;
@@ -45,6 +46,7 @@ NSString *LGRoleName(LGRole role);
 - (void)loadFromStorageDir:(NSString *)storageDir;
 - (BOOL)isRoleEnabled:(LGRole)role;
 - (BOOL)shouldUseLiquidGlass;
+- (NSString *)storagePathForFile:(NSString *)name;
 
 @end
 

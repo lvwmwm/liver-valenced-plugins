@@ -3,7 +3,7 @@
 # Fallback: Xcode iPhoneOS SDK on macOS.
 
 PLUGIN_ID := liver.liquid-glass
-VERSION := 2.1.0
+VERSION := 2.2.0
 TARGET := LiquidGlass
 THEOS ?= $(HOME)/theos
 

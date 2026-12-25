@@ -29,10 +29,13 @@
     [config loadFromStorageDir:storageDir];
     [[LGTargetResolver shared] install];
 
-    NSLog(@"[LiquidGlass] started v2, iOS %@, %@, roles=0x%lx",
-          [UIDevice currentDevice].systemVersion,
-          [LGGlassEffect liquidGlassAvailable] ? @"UIGlassEffect" : @"material fallback",
-          (unsigned long)config.enabledRoles);
+    NSString *startLine = [NSString stringWithFormat:@"[LiquidGlass] started, iOS %@, %@, roles=0x%lx\n",
+                           [UIDevice currentDevice].systemVersion,
+                           [LGGlassEffect liquidGlassAvailable] ? @"UIGlassEffect" : @"material fallback",
+                           (unsigned long)config.enabledRoles];
+    NSLog(@"%@", startLine);
+    [startLine writeToFile:[config storagePathForFile:@"liquid-glass-status.txt"]
+                atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
 - (void)stop:(id)scope {

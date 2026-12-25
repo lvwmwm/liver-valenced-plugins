@@ -329,13 +329,27 @@ static void LGScanOnce(void) {
     LGConfig *config = [LGConfig shared];
     if (!config.enabled) return;
 
+    static NSUInteger lastStatusTick = 0;
+    NSUInteger tick = (NSUInteger)([NSDate timeIntervalSinceReferenceDate] / 2.0);
+    BOOL writeStatus = tick != lastStatusTick || config.debugLog;
+    if (writeStatus) lastStatusTick = tick;
+
     NSUInteger budget = 6000;
+    NSUInteger scanned = 0;
+    NSUInteger applied = 0;
+    NSMutableString *status = [NSMutableString string];
+    [status appendFormat:@"LiquidGlass | glass=%@ | privateBackdrop=%@ | enabledRoles=0x%lx\n",
+     [LGGlassEffect liquidGlassAvailable] ? @"UIGlassEffect" : @"material",
+     config.usePrivateBackdrop ? @"YES" : @"NO", (unsigned long)config.enabledRoles];
+
     for (UIWindow *window in [UIApplication sharedApplication].windows) {
         NSMutableArray<UIView *> *views = [NSMutableArray array];
         LGCollectAllViews(window, views, &budget);
         if (budget == 0) break;
         for (UIView *view in views) {
+            scanned++;
             if ([LGGlassEngine isGlassAppliedToView:view]) {
+                applied++;
                 [LGGlassEngine syncView:view];
                 continue;
             }
@@ -344,9 +358,22 @@ static void LGScanOnce(void) {
             if (role != LGRoleNone) {
                 UIView *target = LGResolveTarget(view, role);
                 [LGGlassEngine applyGlassToView:target role:role];
-                if (config.debugLog) NSLog(@"[LiquidGlass] applied %@ to %@", LGRoleName(role), NSStringFromClass([target class]));
+                applied++;
+                NSString *line = [NSString stringWithFormat:@"[LiquidGlass] applied %@ to %@ frame=%.0fx%.0f@%.0f,%.0f bg=%@",
+                                  LGRoleName(role), NSStringFromClass([target class]),
+                                  CGRectGetWidth(target.frame), CGRectGetHeight(target.frame),
+                                  CGRectGetMinX(target.frame), CGRectGetMinY(target.frame),
+                                  target.backgroundColor ?: @"nil"];
+                if (config.debugLog) NSLog(@"%@", line);
+                [status appendFormat:@"%@\n", line];
             }
         }
+    }
+    if (writeStatus && config.storageDir.length) {
+        [status insertString:[NSString stringWithFormat:@"scanned=%lu applied=%lu\n",
+                              (unsigned long)scanned, (unsigned long)applied] atIndex:0];
+        [status writeToFile:[config storagePathForFile:@"liquid-glass-status.txt"]
+                 atomically:YES encoding:NSUTF8StringEncoding error:nil];
     }
 }
 
@@ -375,6 +402,10 @@ static void LGScanOnce(void) {
         }
         return @{@"applied": @NO};
     });
+    RegisterNativeMethod(@"liver.liquid-glass.status", ^id(NSArray *args) {
+        NSString *path = [[LGConfig shared] storagePathForFile:@"liquid-glass-status.txt"];
+        return [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    });
     RegisterNativeMethod(@"liver.liquid-glass.remove", ^id(NSArray *args) {
         if (args.count < 1) return @{@"removed": @NO};
         UIView *view = LGViewWithReactTag(args[0]);
@@ -400,6 +431,7 @@ static void LGScanOnce(void) {
     }
     UnregisterNativeMethod(@"liver.liquid-glass.apply");
     UnregisterNativeMethod(@"liver.liquid-glass.remove");
+    UnregisterNativeMethod(@"liver.liquid-glass.status");
     [LGGlassEngine removeAll];
 }
 
