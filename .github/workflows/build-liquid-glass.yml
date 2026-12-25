@@ -34,12 +34,12 @@ jobs:
           curl -fSL -o "$THEOS/bin/ldid" "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_$(uname -m)"
           chmod +x "$THEOS/bin/ldid"
 
-      - name: Build dylib and package
-        working-directory: plugins/liquid-glass
+      - name: Build dylibs and packages
         run: |
-          make package
-          file LiquidGlass.dylib
-          ls -la
+          make -C plugins/liquid-glass package
+          make -C plugins/native-probe package
+          file plugins/liquid-glass/LiquidGlass.dylib plugins/native-probe/probe.dylib
+          ls -la plugins/liquid-glass plugins/native-probe
 
       - uses: actions/upload-artifact@v7
         with:
@@ -47,4 +47,6 @@ jobs:
           path: |
             plugins/liquid-glass/liver.liquid-glass@*.zip
             plugins/liquid-glass/LiquidGlass.dylib
+            plugins/native-probe/liver.native-probe@*.zip
+            plugins/native-probe/probe.dylib
           if-no-files-found: error
