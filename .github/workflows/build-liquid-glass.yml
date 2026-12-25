@@ -27,6 +27,6 @@ jobs:
         with:
           name: liquid-glass-ios
           path: |
-            plugins/liquid-glass/liver.liquid-glass@1.0.0.zip
+            plugins/liquid-glass/liver.liquid-glass@*.zip
             plugins/liquid-glass/LiquidGlass.dylib
           if-no-files-found: error

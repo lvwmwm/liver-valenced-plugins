@@ -2,6 +2,7 @@
 #import "LGGlassEngine.h"
 #import "LGGlassEffect.h"
 #import "LGConfig.h"
+#import <dlfcn.h>
 #import <objc/runtime.h>
 
 static IMP LGSwizzleMethod(Class cls, SEL selector, IMP replacement) {
@@ -384,6 +385,11 @@ static id LGBuildAppearance(id self, SEL _cmd, id arg1, id arg2) {
 
 - (void)install {
     if (_installed) return;
+    // Guest IMPs installed into host UIKit classes recurse through Shelled's host-call bridge.
+    if (dlsym(RTLD_DEFAULT, "shelled_default_interpreter") != NULL) {
+        NSLog(@"[LiquidGlass] Shelled runtime detected, skipping host UIView swizzles");
+        return;
+    }
     _installed = YES;
     LGOrigUIViewDidMoveToWindow = (void (*)(id, SEL))LGSwizzleMethod([UIView class], @selector(didMoveToWindow), (IMP)LGUIViewDidMoveToWindow);
     LGOrigUIViewLayoutSubviews = (void (*)(id, SEL))LGSwizzleMethod([UIView class], @selector(layoutSubviews), (IMP)LGUIViewLayoutSubviews);

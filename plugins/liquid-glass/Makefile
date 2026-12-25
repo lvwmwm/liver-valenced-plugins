@@ -3,7 +3,7 @@
 # Run on macOS: make package
 
 PLUGIN_ID := liver.liquid-glass
-VERSION := 1.0.0
+VERSION := 1.0.1
 TARGET := LiquidGlass
 
 SDK := $(shell xcrun --sdk iphoneos --show-sdk-path 2>/dev/null)
