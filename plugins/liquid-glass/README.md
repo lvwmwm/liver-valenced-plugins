@@ -25,7 +25,7 @@ make package
 | Existing blurs | `-[CustomIntensityVisualEffectView setTheEffect:]` upgrades `DCDVisualEffectView`'s `_theEffect` so Discord's own `UIViewPropertyAnimator` renders the glass; spoiler views are excluded |
 | Explicit views | `liver.liquid-glass.apply` / `liver.liquid-glass.remove` bridge methods accept a Fabric `reactTag` and role (`pageHeader`, `header`, `sticky`, `chatInput`, `youBar`, `profileTab`) and place a tagged glass sibling behind that view |
 
-There are no global `UIView` swizzles. Hooks use `imp_implementationWithBlock` + `method_setImplementation` on narrow classes, matching `valenced.api.themes`. Glass views for explicit bridge calls are inserted as tagged siblings directly behind their target so Fabric's `insertSubview:atIndex:` bookkeeping stays intact, and Discord's original background color is restored on `stop`.
+There are no global `UIView` swizzles. Hooks use `imp_implementationWithBlock` + `method_setImplementation` on narrow classes, matching `valenced.api.themes`. A main-queue timer (0.5s, deduplicated by associated object) matches targets by identifier and geometry and keeps glass frames synced; `liver.liquid-glass.apply` allows explicit reactTag-driven application. Glass views are inserted as tagged siblings directly behind their target so Fabric's `insertSubview:atIndex:` bookkeeping stays intact, and Discord's original background color is restored on `stop`.
 
 ## Configuration
 
@@ -48,10 +48,10 @@ On first start, the plugin creates `liquid-glass.json` in the plugin's Valenced 
   "glassInteractive": true,
   "glassTint": null,
   "backgroundAlpha": 0.0,
-  "legacyBackgroundAlpha": 0.32,
-  "usePrivateBackdrop": false,
+  "legacyBackgroundAlpha": 0.15,
+  "usePrivateBackdrop": true,
   "blurRadius": 24.0,
-  "saturation": 1.6,
+  "saturation": 1.8,
   "legacyMaterial": "systemUltraThinMaterial",
   "borderWidth": 0.6,
   "borderOpacityDark": 0.26,

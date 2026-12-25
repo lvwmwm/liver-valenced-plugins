@@ -84,7 +84,9 @@ static UIColor *LGReducedAlphaColor(UIColor * _Nullable color, CGFloat factor) {
 
     UIView *backdrop = [LGGlassEffect privateBackdropViewForFrame:view.frame];
     if (backdrop) {
+        glass.effect = nil;
         backdrop.transform = view.transform;
+        backdrop.layer.cornerRadius = view.layer.cornerRadius;
         backdrop.tag = kLGGlassTag;
         objc_setAssociatedObject(backdrop, &kLGInternalKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [view.superview insertSubview:backdrop belowSubview:glass];
@@ -132,7 +134,7 @@ static UIColor *LGReducedAlphaColor(UIColor * _Nullable color, CGFloat factor) {
     }
     BOOL styleChanged = appliedStyle.integerValue != currentStyle;
 
-    if (styleChanged || !glassClassMatches) {
+    if (backdrop == nil && (styleChanged || !glassClassMatches)) {
         glass.effect = [LGGlassEffect effectForRole:role];
         objc_setAssociatedObject(view, &kLGAppliedStyleKey, @(currentStyle), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -147,6 +149,7 @@ static UIColor *LGReducedAlphaColor(UIColor * _Nullable color, CGFloat factor) {
     glass.layer.cornerRadius = view.layer.cornerRadius;
     backdrop.frame = view.frame;
     backdrop.transform = view.transform;
+    backdrop.layer.cornerRadius = view.layer.cornerRadius;
 
     CAShapeLayer *newRim = nil;
     if (styleChanged) {

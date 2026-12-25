@@ -30,10 +30,10 @@ static NSDictionary *LGDefaultConfig(void) {
         @"glassInteractive": @YES,
         @"glassTint": [NSNull null],
         @"backgroundAlpha": @0.0,
-        @"legacyBackgroundAlpha": @0.32,
-        @"usePrivateBackdrop": @NO,
+        @"legacyBackgroundAlpha": @0.15,
+        @"usePrivateBackdrop": @YES,
         @"blurRadius": @24.0,
-        @"saturation": @1.6,
+        @"saturation": @1.8,
         @"legacyMaterial": @"systemUltraThinMaterial",
         @"borderWidth": @0.6,
         @"borderOpacityDark": @0.26,
@@ -160,10 +160,10 @@ static UIColor * _Nullable LGColorFromHex(NSString *hex) {
     id tint = dict[@"glassTint"];
     _glassTint = [tint isKindOfClass:[NSString class]] ? LGColorFromHex(tint) : nil;
     _backgroundAlpha = MIN(MAX(LGCGFloatValue(dict, @"backgroundAlpha", 0.0), 0.0), 1.0);
-    _legacyBackgroundAlpha = MIN(MAX(LGCGFloatValue(dict, @"legacyBackgroundAlpha", 0.32), 0.0), 1.0);
-    _usePrivateBackdrop = LGBool(dict, @"usePrivateBackdrop", NO);
+    _legacyBackgroundAlpha = MIN(MAX(LGCGFloatValue(dict, @"legacyBackgroundAlpha", 0.15), 0.0), 1.0);
+    _usePrivateBackdrop = LGBool(dict, @"usePrivateBackdrop", YES);
     _blurRadius = LGCGFloatValue(dict, @"blurRadius", 24.0);
-    _saturation = LGCGFloatValue(dict, @"saturation", 1.6);
+    _saturation = LGCGFloatValue(dict, @"saturation", 1.8);
     _legacyMaterial = LGString(dict, @"legacyMaterial", @"systemUltraThinMaterial");
     _borderWidth = LGCGFloatValue(dict, @"borderWidth", 0.6);
     _borderOpacityDark = LGCGFloatValue(dict, @"borderOpacityDark", 0.26);
