@@ -6,7 +6,7 @@ Requires Valenced for iOS with native plugin support (`dist.ios.path` + `Valence
 
 ## Build
 
-On macOS with Xcode command line tools:
+With Theos installed (Linux toolchain + `iPhoneOS16.5.sdk`, the same setup as `valenced.api.themes`), or on macOS with Xcode:
 
 ```sh
 cd plugins/liquid-glass
@@ -21,14 +21,11 @@ make package
 
 | Target | Detection |
 | --- | --- |
-| Page headers / headers | `+[RNSScreenStackHeaderConfig buildAppearance:withConfig:]` sets `UINavigationBarAppearance.backgroundEffect` to glass and clears the opaque `backgroundColor`; top-anchored `header` views are also matched |
-| Sticky components | Views with `sticky` / `quest-dock` / `tab-bar` identifiers, plus headers/footers pinned to the visible edges of a `UIScrollView` |
-| Chat input | `DCDChatInput` / `DCDChatInputComponentView`, resolved up to the rounded floating input container; geometric text-input fallback |
-| You Bar | Rounded bottom floating pill with `you_bar_profile_button` descendant, matched to `YouBarBackground` |
-| Profile / You tab row | Rounded bordered nav row with `you_tab_settings_button` descendant, holding Settings, Shop, Nitro and Quests |
-| Existing blurs | `-[CustomIntensityVisualEffectView setTheEffect:]` upgrades `DCDVisualEffectView`'s `_theEffect` (so Discord's own intensity animator renders the glass); other `UIVisualEffectView` blurs are upgraded via `setEffect:`; `DCDSpoilerOverlayView` is excluded |
+| Page headers | `+[RNSScreenStackHeaderConfig buildAppearance:withConfig:]` clears the opaque `backgroundColor` and lets iOS 26 draw its system Liquid Glass bar (material `UIBlurEffect` on iOS 16-25) |
+| Existing blurs | `-[CustomIntensityVisualEffectView setTheEffect:]` upgrades `DCDVisualEffectView`'s `_theEffect` so Discord's own `UIViewPropertyAnimator` renders the glass; spoiler views are excluded |
+| Explicit views | `liver.liquid-glass.apply` / `liver.liquid-glass.remove` bridge methods accept a Fabric `reactTag` and role (`pageHeader`, `header`, `sticky`, `chatInput`, `youBar`, `profileTab`) and place a tagged glass sibling behind that view |
 
-Discord's iOS binary uses React Native Fabric (`RCTViewComponentView`), which mounts children with `insertSubview:atIndex:` relative to its React subviews. Glass views are therefore inserted as tagged siblings directly behind their target instead of as subviews, so Fabric's subview indices stay intact. Discord's original background color and `_theEffect` are saved and restored on `stop`.
+There are no global `UIView` swizzles. Hooks use `imp_implementationWithBlock` + `method_setImplementation` on narrow classes, matching `valenced.api.themes`. Glass views for explicit bridge calls are inserted as tagged siblings directly behind their target so Fabric's `insertSubview:atIndex:` bookkeeping stays intact, and Discord's original background color is restored on `stop`.
 
 ## Configuration
 
@@ -72,4 +69,4 @@ On first start, the plugin creates `liquid-glass.json` in the plugin's Valenced 
 
 ## Verification status
 
-Objective-C++ syntax-checked against stub headers on Linux. Target selectors and class names were verified against the decrypted Discord 358.0 IPA in `decord/` using Kuna: `DCDVisualEffectView`, `CustomIntensityVisualEffectView`, `DCDChatInputComponentView`, `RCTViewComponentView`, `RNSScreenStackHeaderConfig`, and `DCDSpoilerOverlayView`. **Not run on a device** for visual tuning. On devices running Valenced's Shelled guest runtime, host `UIView`/`UIVisualEffectView` swizzles are skipped because guest IMPs installed into host classes recurse through Shelled's host-call bridge; native glass effects require a native (non-Shelled) load.
+Objective-C++ syntax-checked against stub headers on Linux. Target selectors and class names were verified against the decrypted Discord 358.0 IPA in `decord/` using Kuna. **Not run on a device** for visual tuning. v2 replaces global `UIView` swizzles with block-based IMPs on two narrow classes and builds against the Theos `iPhoneOS16.5.sdk` toolchain to match `valenced.api.themes`.

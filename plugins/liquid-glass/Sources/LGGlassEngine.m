@@ -34,12 +34,6 @@ static UIColor *LGReducedAlphaColor(UIColor * _Nullable color, CGFloat factor) {
     return view && objc_getAssociatedObject(view, &kLGAppliedRoleKey) != nil;
 }
 
-+ (void)updateOriginalBackgroundColorForView:(UIView *)view color:(UIColor *)color {
-    if (![self isGlassAppliedToView:view]) return;
-    objc_setAssociatedObject(view, &kLGOriginalBackgroundColorKey, color ?: UIColor.clearColor,
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-}
-
 + (void)applyGlassToView:(UIView *)view role:(LGRole)role {
     LGConfig *config = [LGConfig shared];
     if (!config.enabled || view == nil || view.superview == nil || [self isInternalView:view]) return;

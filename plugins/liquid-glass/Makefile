@@ -1,34 +1,62 @@
-# Builds a standalone iOS dylib loadable by Valenced's native plugin loader.
-# Requires Xcode command line tools + iPhoneOS SDK (and optionally ldid for rootless).
-# Run on macOS: make package
+# Builds a Valenced iOS native plugin dylib.
+# Preferred: Theos Linux toolchain + iPhoneOS16.5 SDK (matches valenced.api.themes).
+# Fallback: Xcode iPhoneOS SDK on macOS.
 
 PLUGIN_ID := liver.liquid-glass
-VERSION := 1.0.1
+VERSION := 2.0.0
 TARGET := LiquidGlass
-
-SDK := $(shell xcrun --sdk iphoneos --show-sdk-path 2>/dev/null)
-CXX := $(shell xcrun --sdk iphoneos -f clang++ 2>/dev/null)
-LD := $(shell xcrun --sdk iphoneos -f clang 2>/dev/null)
+THEOS ?= $(HOME)/theos
 
 SOURCES := $(wildcard Sources/*.m Sources/*.mm)
-FLAGS := -fobjc-arc -arch arm64 -miphoneos-version-min=16.0 \
-         -isysroot $(SDK) -O2 -Wall \
-         -Wno-deprecated-declarations -Wno-unused-parameter
-FRAMEWORKS := -framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics
+HEADERS := $(wildcard Sources/*.h Headers/*.h)
+OBJECTS := $(patsubst Sources/%,build/%.o,$(SOURCES))
+
+ifneq ($(wildcard $(THEOS)/toolchain/linux/iphone/bin/clang++),)
+CXX := $(THEOS)/toolchain/linux/iphone/bin/clang++
+LD := $(THEOS)/toolchain/linux/iphone/bin/ld64.lld
+SDK := $(THEOS)/sdks/iPhoneOS16.5.sdk
+SDK_VERSION := 16.5
+MIN_VERSION := 14.0
+TARGET_FLAG := -target arm64-apple-ios14.0
+else
+CXX := $(shell xcrun --sdk iphoneos -f clang++ 2>/dev/null)
+LD := $(CXX)
+SDK := $(shell xcrun --sdk iphoneos --show-sdk-path 2>/dev/null)
+SDK_VERSION := 16.5
+MIN_VERSION := 14.0
+TARGET_FLAG := -arch arm64 -miphoneos-version-min=14.0
+endif
+
+LDID := $(shell command -v ldid 2>/dev/null || echo $(THEOS)/bin/ldid)
+FLAGS := $(TARGET_FLAG) -isysroot $(SDK) -fobjc-arc -fblocks -O2 -Wall \
+         -Wno-deprecated-declarations -Wno-unused-parameter -IHeaders -ISources
 
 .PHONY: all package clean
 
 all: $(TARGET).dylib
 
-$(TARGET).dylib: $(SOURCES) $(wildcard Sources/*.h)
-	@test -n "$(SDK)" || (echo "iPhoneOS SDK not found; install Xcode" && exit 1)
-	$(CXX) $(FLAGS) $(SOURCES) -dynamiclib -undefined dynamic_lookup \
-		-install_name @rpath/$(TARGET).dylib $(FRAMEWORKS) -o $@
-	@if command -v ldid >/dev/null 2>&1; then ldid -S $@; fi
+build/%.o: Sources/% $(HEADERS)
+	@mkdir -p build
+	$(CXX) $(FLAGS) -c $< -o $@
+
+$(TARGET).dylib: $(OBJECTS)
+	@test -n "$(SDK)" || (echo "No iOS SDK found; install Theos with iPhoneOS16.5.sdk or Xcode" && exit 1)
+ifeq ($(LD),$(CXX))
+	$(LD) $(TARGET_FLAG) -isysroot $(SDK) -dynamiclib -undefined dynamic_lookup \
+		-install_name @rpath/$(TARGET).dylib \
+		-framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics \
+		-o $@ $(OBJECTS)
+else
+	$(LD) -dylib -arch arm64 -platform_version ios $(MIN_VERSION) $(SDK_VERSION) \
+		-undefined dynamic_lookup -syslibroot $(SDK) \
+		-rpath /var/jb/usr/lib -o $@ $(OBJECTS) \
+		-framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics
+endif
+	@if [ -x "$(LDID)" ]; then $(LDID) -S $@; fi
 
 package: $(TARGET).dylib
 	rm -f "$(PLUGIN_ID)@$(VERSION).zip"
 	zip -q "$(PLUGIN_ID)@$(VERSION).zip" manifest.json $(TARGET).dylib
 
 clean:
-	rm -f $(TARGET).dylib "$(PLUGIN_ID)@$(VERSION).zip"
+	rm -rf build $(TARGET).dylib "$(PLUGIN_ID)@$(VERSION).zip"

@@ -1,4 +1,4 @@
-# Throwaway branch workflow: builds the iOS Liquid Glass native plugin dylib for testing.
+# Throwaway branch workflow: builds the iOS Liquid Glass native plugin with Theos on Linux.
 
 name: Build Liquid Glass (iOS)
 
@@ -7,14 +7,31 @@ on:
     branches: ['tmp/liquid-glass-build']
   workflow_dispatch:
 
+env:
+  THEOS: ${{ github.workspace }}/theos
+
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install ldid
-        run: brew install ldid || true
+      - name: Install Theos toolchain and iPhoneOS 16.5 SDK
+        run: |
+          git clone --depth 1 --filter=blob:none --no-checkout https://github.com/theos/theos "$THEOS"
+          git -C "$THEOS" sparse-checkout set bin toolchain/linux/iphone/bin
+          git -C "$THEOS" checkout
+          git -C "$THEOS" submodule update --init --depth 1 vendor/logos vendor/include vendor/lib
+          rm -rf "$THEOS/sdks"
+          git clone --depth 1 --filter=blob:none --no-checkout https://github.com/theos/sdks "$THEOS/sdks"
+          git -C "$THEOS/sdks" sparse-checkout set iPhoneOS16.5.sdk
+          git -C "$THEOS/sdks" checkout
+          sudo apt-get update
+          sudo apt-get install -y libtinfo6
+          curl -fSL -o /tmp/iOSToolchain.tar.xz "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-$(uname -m).tar.xz"
+          mkdir -p "$THEOS/toolchain"
+          tar -xJf /tmp/iOSToolchain.tar.xz -C "$THEOS/toolchain/"
+          chmod +x "$THEOS/bin/ldid"
 
       - name: Build dylib and package
         working-directory: plugins/liquid-glass
