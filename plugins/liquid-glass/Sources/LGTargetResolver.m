@@ -357,10 +357,13 @@ static void LGSetTheEffect(id self, SEL _cmd, UIVisualEffect *effect) {
 
 static id LGBuildAppearance(id self, SEL _cmd, id arg1, id arg2) {
     id result = LGOrigBuildAppearance ? LGOrigBuildAppearance(self, _cmd, arg1, arg2) : nil;
-    if (result && [[LGConfig shared] isRoleEnabled:LGRolePageHeader]) {
+    LGConfig *config = [LGConfig shared];
+    if (result && [config isRoleEnabled:LGRolePageHeader]) {
         UINavigationBarAppearance *appearance = result;
-        appearance.backgroundEffect = [LGGlassEffect effectForRole:LGRolePageHeader];
         appearance.backgroundColor = nil;
+        appearance.backgroundEffect = [config shouldUseLiquidGlass]
+            ? nil
+            : (UIBlurEffect *)[LGGlassEffect effectForRole:LGRolePageHeader];
     }
     return result;
 }
