@@ -31,6 +31,7 @@ jobs:
           curl -fSL -o /tmp/iOSToolchain.tar.xz "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-$(uname -m).tar.xz"
           mkdir -p "$THEOS/toolchain"
           tar -xJf /tmp/iOSToolchain.tar.xz -C "$THEOS/toolchain/"
+          curl -fSL -o "$THEOS/bin/ldid" "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_$(uname -m)"
           chmod +x "$THEOS/bin/ldid"
 
       - name: Build dylib and package
