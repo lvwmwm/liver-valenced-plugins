@@ -1,0 +1,32 @@
+# Throwaway branch workflow: builds the iOS Liquid Glass native plugin dylib for testing.
+
+name: Build Liquid Glass (iOS)
+
+on:
+  push:
+    branches: ['tmp/liquid-glass-build']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ldid
+        run: brew install ldid || true
+
+      - name: Build dylib and package
+        working-directory: plugins/liquid-glass
+        run: |
+          make package
+          file LiquidGlass.dylib
+          ls -la
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: liquid-glass-ios
+          path: |
+            plugins/liquid-glass/liver.liquid-glass@1.0.0.zip
+            plugins/liquid-glass/LiquidGlass.dylib
+          if-no-files-found: error

@@ -57,6 +57,7 @@ data class PluginDef(
     val version: String,
     val jarName: String?,
     val scriptName: String?,
+    val iosPath: String?,
 )
 
 val pluginRoots = listOf("plugins", "themes")
@@ -69,7 +70,7 @@ val pluginDefs = pluginRoots.flatMap { file(it).listFiles().orEmpty().sortedBy(F
         val id = manifest.str("id") ?: return@mapNotNull null
         val version = manifest.str("version") ?: return@mapNotNull null
         val dist = manifest.obj("dist").orEmpty()
-        PluginDef(dir, id, version, dist.obj("android")?.str("path"), dist.str("script"))
+        PluginDef(dir, id, version, dist.obj("android")?.str("path"), dist.str("script"), dist.obj("ios")?.str("path"))
     }
 
 // ---------------------------------------------------------------------------------------------
@@ -355,7 +356,7 @@ val packageAllPlugins = tasks.register("packageAllPlugins") {
     description = "Builds and packages every plugin into build/dist/<id>@<version>.zip."
 }
 
-pluginDefs.forEach { (dir, id, version, jarName, scriptName) ->
+pluginDefs.forEach { (dir, id, version, jarName, scriptName, iosPath) ->
     val pkg = tasks.register<Zip>("package${taskSuffix(dir.name)}") {
         group = "valenced"
         description = "Packages '$id' into a distributable ZIP."
@@ -378,6 +379,11 @@ pluginDefs.forEach { (dir, id, version, jarName, scriptName) ->
                 include("index.js")
                 rename { scriptName }
             }
+        }
+
+        if (iosPath != null) {
+            val dylib = File(dir, iosPath)
+            if (dylib.isFile) from(dylib.parentFile) { include(dylib.name) }
         }
 
         // Extra files the plugin reads at runtime (fonts, images), kept under `assets/` in the ZIP
