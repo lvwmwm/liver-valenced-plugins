@@ -25,17 +25,25 @@
         storageDir = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/liquid-glass"];
     }
 
-    LGConfig *config = [LGConfig shared];
-    [config loadFromStorageDir:storageDir];
-    [[LGTargetResolver shared] install];
+    @try {
+        LGConfig *config = [LGConfig shared];
+        [config loadFromStorageDir:storageDir];
+        [[LGTargetResolver shared] install];
 
-    NSString *startLine = [NSString stringWithFormat:@"[LiquidGlass] started, iOS %@, %@, roles=0x%lx\n",
-                           [UIDevice currentDevice].systemVersion,
-                           [LGGlassEffect liquidGlassAvailable] ? @"UIGlassEffect" : @"material fallback",
-                           (unsigned long)config.enabledRoles];
-    NSLog(@"%@", startLine);
-    [startLine writeToFile:[config storagePathForFile:@"liquid-glass-status.txt"]
-                atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        NSString *startLine = [NSString stringWithFormat:@"[LiquidGlass] started, iOS %@, %@, roles=0x%lx, storage=%@\n",
+                               [UIDevice currentDevice].systemVersion,
+                               [LGGlassEffect liquidGlassAvailable] ? @"UIGlassEffect" : @"material fallback",
+                               (unsigned long)config.enabledRoles, storageDir];
+        NSLog(@"%@", startLine);
+        if (config.clipboardDiagnostics) UIPasteboard.generalPasteboard.string = startLine;
+        [startLine writeToFile:[config storagePathForFile:@"liquid-glass-status.txt"]
+                    atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    } @catch (NSException *exception) {
+        NSString *errorLine = [NSString stringWithFormat:@"[LiquidGlass] start error: %@: %@",
+                               exception.name, exception.reason];
+        UIPasteboard.generalPasteboard.string = errorLine;
+        @throw;
+    }
 }
 
 - (void)stop:(id)scope {

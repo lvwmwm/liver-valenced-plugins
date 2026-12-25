@@ -42,6 +42,7 @@ static NSDictionary *LGDefaultConfig(void) {
         @"continuousCorners": @YES,
         @"scanDebounce": @0.08,
         @"debugLog": @NO,
+        @"clipboardDiagnostics": @YES,
     };
 }
 
@@ -96,6 +97,7 @@ static UIColor * _Nullable LGColorFromHex(NSString *hex) {
     CGFloat _highlightOpacity;
     BOOL _continuousCorners;
     BOOL _debugLog;
+    BOOL _clipboardDiagnostics;
     NSTimeInterval _scanDebounce;
 }
 
@@ -173,6 +175,7 @@ static UIColor * _Nullable LGColorFromHex(NSString *hex) {
     _highlightOpacity = LGCGFloatValue(dict, @"highlightOpacity", 0.20);
     _continuousCorners = LGBool(dict, @"continuousCorners", YES);
     _debugLog = LGBool(dict, @"debugLog", NO);
+    _clipboardDiagnostics = LGBool(dict, @"clipboardDiagnostics", YES);
     _scanDebounce = MAX(LGCGFloatValue(dict, @"scanDebounce", 0.08), 0.01);
 }
 

@@ -321,6 +321,15 @@ static void LGInstallBlockHooks(void) {
     }
 }
 
+static NSString *LGLastStatus = @"";
+
+static void LGCopyStatusToClipboard(void) {
+    if (![[LGConfig shared] clipboardDiagnostics]) return;
+    NSString *text = LGLastStatus.length ? LGLastStatus : @"[LiquidGlass] no scan status yet";
+    UIPasteboard.generalPasteboard.string = text;
+    NSLog(@"[LiquidGlass] copied diagnostics to clipboard");
+}
+
 static void LGScanOnce(void) {
     if (![NSThread isMainThread]) {
         dispatch_async(dispatch_get_main_queue(), ^{ LGScanOnce(); });
@@ -369,11 +378,14 @@ static void LGScanOnce(void) {
             }
         }
     }
-    if (writeStatus && config.storageDir.length) {
+    if (writeStatus) {
         [status insertString:[NSString stringWithFormat:@"scanned=%lu applied=%lu\n",
                               (unsigned long)scanned, (unsigned long)applied] atIndex:0];
-        [status writeToFile:[config storagePathForFile:@"liquid-glass-status.txt"]
-                 atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        LGLastStatus = [status copy];
+        if (config.storageDir.length) {
+            [status writeToFile:[config storagePathForFile:@"liquid-glass-status.txt"]
+                     atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        }
     }
 }
 
@@ -422,6 +434,11 @@ static void LGScanOnce(void) {
     dispatch_source_set_event_handler(_timer, ^{ LGScanOnce(); });
     dispatch_resume(_timer);
     LGScanOnce();
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        LGScanOnce();
+        LGCopyStatusToClipboard();
+    });
 }
 
 - (void)uninstall {

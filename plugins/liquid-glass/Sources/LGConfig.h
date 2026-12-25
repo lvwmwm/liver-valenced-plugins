@@ -40,6 +40,7 @@ NSString *LGRoleName(LGRole role);
 @property (nonatomic, assign, readonly) CGFloat highlightOpacity;
 @property (nonatomic, assign, readonly) BOOL continuousCorners;
 @property (nonatomic, assign, readonly) BOOL debugLog;
+@property (nonatomic, assign, readonly) BOOL clipboardDiagnostics;
 @property (nonatomic, assign, readonly) NSTimeInterval scanDebounce;
 
 + (instancetype)shared;
