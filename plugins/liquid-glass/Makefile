@@ -11,7 +11,7 @@ CXX := $(shell xcrun --sdk iphoneos -f clang++ 2>/dev/null)
 LD := $(shell xcrun --sdk iphoneos -f clang 2>/dev/null)
 
 SOURCES := $(wildcard Sources/*.m Sources/*.mm)
-FLAGS := -fobjc-arc -std=c++17 -arch arm64 -miphoneos-version-min=16.0 \
+FLAGS := -fobjc-arc -arch arm64 -miphoneos-version-min=16.0 \
          -isysroot $(SDK) -O2 -Wall \
          -Wno-deprecated-declarations -Wno-unused-parameter
 FRAMEWORKS := -framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics
