@@ -199,20 +199,17 @@ static void CBInstallHooks(void) {
     CBLog(cellClass ? "cell class found" : "cell class missing");
     if (!cellClass) return;
 
-    SEL layoutSel = @selector(layoutSubviews);
-    Method layoutMethod = class_getInstanceMethod([UIView class], layoutSel);
-    CBLog(layoutMethod ? "UIView layout method found" : "UIView layout method missing");
-    if (layoutMethod) {
-        IMP original = method_getImplementation(layoutMethod);
+    SEL configSel = NSSelectorFromString(@"configureSubviews");
+    Method configMethod = class_getInstanceMethod(cellClass, configSel);
+    CBLog(configMethod ? "configureSubviews found" : "configureSubviews missing");
+    if (configMethod) {
+        IMP original = method_getImplementation(configMethod);
         IMP replacement = imp_implementationWithBlock(^(id self) {
-            ((void (*)(id, SEL))original)(self, layoutSel);
-            if ([self isKindOfClass:cellClass]) {
-                if ([NSThread isMainThread]) CBLayoutCell(self);
-                else dispatch_async(dispatch_get_main_queue(), ^{ CBLayoutCell(self); });
-            }
+            ((void (*)(id, SEL))original)(self, configSel);
+            dispatch_async(dispatch_get_main_queue(), ^{ CBLayoutCell(self); });
         });
-        method_setImplementation(layoutMethod, replacement);
-        CBLog("UIView layout hook installed");
+        method_setImplementation(configMethod, replacement);
+        CBLog("configureSubviews hook installed");
     }
     } @catch (NSException *exception) {
         CBLog("hook exception");
@@ -302,9 +299,9 @@ static void CBApplyAppearance(NSDictionary *dict) {
 
 - (void)start:(id)scope {
     CBLog("start entered");
+    CBClipboard(@"[ChatBubbles] native start v1.0.7");
     CBConfig = [[CBAppearance alloc] init];
     CBInstallHooks();
-    CBClipboard(@"[ChatBubbles] native installed");
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         NSString *summary = [NSString stringWithFormat:@"[ChatBubbles] status laidOut=%lu %@",
