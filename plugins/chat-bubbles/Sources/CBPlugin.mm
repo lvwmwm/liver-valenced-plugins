@@ -99,6 +99,7 @@ static void CBEnsureBlur(UIView *bubble, CBAppearance *config) {
 }
 
 static void CBLayoutCell(id cell) {
+    @try {
     if (![cell isKindOfClass:[UITableViewCell class]]) return;
     UIView *content = ((UITableViewCell *)cell).contentView;
     if (!content || content.bounds.size.width < 80 || content.bounds.size.height < 20) return;
@@ -156,13 +157,16 @@ static void CBLayoutCell(id cell) {
         bubble.layer.borderWidth = 0;
     }
     CBEnsureBlur(bubble, config);
+    } @catch (NSException *exception) {
+        NSLog(@"[ChatBubbles] layout exception: %@: %@", exception.name, exception.reason);
+    }
 }
 
 static void CBInstallHooks(void) {
     static BOOL installed = NO;
     if (installed) return;
     installed = YES;
-
+    @try {
     Class cellClass = NSClassFromString(@"DCDMessageTableViewCell");
     if (!cellClass) return;
 
@@ -191,26 +195,37 @@ static void CBInstallHooks(void) {
             method_setImplementation(configureMethod, replacement);
         }
     }
+    } @catch (NSException *exception) {
+        NSLog(@"[ChatBubbles] hook exception: %@: %@", exception.name, exception.reason);
+    }
 }
 
 static NSUInteger CBRefreshVisibleCells(void) {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ CBRefreshVisibleCells(); });
+        return 0;
+    }
     NSUInteger count = 0;
     Class cellClass = NSClassFromString(@"DCDMessageTableViewCell");
     if (!cellClass) return 0;
-    NSMutableArray<UIView *> *stack = [NSMutableArray array];
-    for (UIWindow *window in [UIApplication sharedApplication].windows) [stack addObject:window];
-    while (stack.count) {
-        UIView *view = stack.lastObject;
-        [stack removeLastObject];
-        if ([view isKindOfClass:[UITableView class]]) {
-            for (UITableViewCell *cell in [(UITableView *)view visibleCells]) {
-                if ([cell isKindOfClass:cellClass]) {
-                    CBLayoutCell(cell);
-                    count++;
+    @try {
+        NSMutableArray<UIView *> *stack = [NSMutableArray array];
+        for (UIWindow *window in [UIApplication sharedApplication].windows) [stack addObject:window];
+        while (stack.count) {
+            UIView *view = stack.lastObject;
+            [stack removeLastObject];
+            if ([view isKindOfClass:[UITableView class]]) {
+                for (UITableViewCell *cell in [(UITableView *)view visibleCells]) {
+                    if ([cell isKindOfClass:cellClass]) {
+                        CBLayoutCell(cell);
+                        count++;
+                    }
                 }
             }
+            [stack addObjectsFromArray:view.subviews];
         }
-        [stack addObjectsFromArray:view.subviews];
+    } @catch (NSException *exception) {
+        NSLog(@"[ChatBubbles] refresh exception: %@: %@", exception.name, exception.reason);
     }
     return count;
 }
