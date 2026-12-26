@@ -1,0 +1,24 @@
+{
+	"format": 1,
+	"id": "liver.chat-bubbles",
+	"name": "Chat Bubbles",
+	"description": "Draws a rounded translucent bubble behind each message, with theme-aware color, corner radius, padding, grouping and optional blur.",
+	"author": "Livie <755950362342457384>",
+	"contributors": [],
+	"icon": "ChatBubbleIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js",
+		"ios": {
+			"path": "plugin.dylib"
+		}
+	}
+}

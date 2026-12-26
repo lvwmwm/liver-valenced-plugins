@@ -1,0 +1,314 @@
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+#import "CBBridge.h"
+#import <objc/runtime.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+static const NSInteger CBBubbleTag = 0x0cbb11;
+static const NSInteger CBBlurTag = 0x0cbb12;
+
+typedef NS_ENUM(NSInteger, CBLayout) {
+    CBLayoutDynamic,
+    CBLayoutCard,
+};
+
+@interface CBAppearance : NSObject
+@property (nonatomic, assign) CGFloat radius;
+@property (nonatomic, assign) CGFloat horizontalPadding;
+@property (nonatomic, assign) CGFloat verticalPadding;
+@property (nonatomic, assign) CGFloat red;
+@property (nonatomic, assign) CGFloat green;
+@property (nonatomic, assign) CGFloat blue;
+@property (nonatomic, assign) CGFloat alpha;
+@property (nonatomic, assign) CGFloat blurRadius;
+@property (nonatomic, assign) CBLayout layout;
+@property (nonatomic, assign) BOOL continuousCorners;
+@property (nonatomic, strong, nullable) UIColor *outlineColor;
+@property (nonatomic, assign) CGFloat outlineWidth;
+@end
+
+@implementation CBAppearance
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _radius = 16;
+        _horizontalPadding = 14;
+        _verticalPadding = 10;
+        _red = 0;
+        _green = 0;
+        _blue = 0;
+        _alpha = 0.40;
+        _blurRadius = 0;
+        _layout = CBLayoutDynamic;
+        _continuousCorners = YES;
+        _outlineWidth = 0;
+    }
+    return self;
+}
+@end
+
+static CBAppearance *CBConfig = nil;
+
+static UIColor *CBColor(CBAppearance *config) {
+    return [UIColor colorWithRed:config.red green:config.green blue:config.blue alpha:config.alpha];
+}
+
+static BOOL CBIsAvatar(UIView *view) {
+    NSString *name = NSStringFromClass([view class]).lowercaseString;
+    return [name containsString:@"avatar"];
+}
+
+static BOOL CBIsChrome(UIView *view) {
+    NSString *name = NSStringFromClass([view class]).lowercaseString;
+    return [name containsString:@"reaction"] ||
+           [name containsString:@"spine"] ||
+           [name containsString:@"button"] ||
+           [name containsString:@"accessory"];
+}
+
+static BOOL CBIsContent(UIView *view) {
+    NSString *name = NSStringFromClass([view class]).lowercaseString;
+    return [name containsString:@"label"] ||
+           [name containsString:@"text"] ||
+           [name containsString:@"media"] ||
+           [name containsString:@"attachment"] ||
+           [name containsString:@"embed"] ||
+           [name containsString:@"image"] ||
+           [name containsString:@"mosaic"] ||
+           [name containsString:@"view"];
+}
+
+static void CBEnsureBlur(UIView *bubble, CBAppearance *config) {
+    UIVisualEffectView *existing = [bubble viewWithTag:CBBlurTag];
+    if (config.blurRadius <= 0) {
+        [existing removeFromSuperview];
+        return;
+    }
+    UIVisualEffectView *blur = existing;
+    if (!blur) {
+        blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial]];
+        blur.tag = CBBlurTag;
+        blur.userInteractionEnabled = NO;
+        blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        [bubble insertSubview:blur atIndex:0];
+    }
+    blur.frame = bubble.bounds;
+    blur.layer.cornerRadius = bubble.layer.cornerRadius;
+    if (config.continuousCorners) blur.layer.cornerCurve = kCACornerCurveContinuous;
+}
+
+static void CBLayoutCell(id cell) {
+    if (![cell isKindOfClass:[UITableViewCell class]]) return;
+    UIView *content = ((UITableViewCell *)cell).contentView;
+    if (!content || content.bounds.size.width < 80 || content.bounds.size.height < 20) return;
+
+    CBAppearance *config = CBConfig;
+    if (!config) return;
+
+    CGFloat leftInset = config.horizontalPadding + 48.0;
+    CGRect contentUnion = CGRectNull;
+    for (UIView *child in content.subviews) {
+        if (child.tag == CBBubbleTag) continue;
+        if (CBIsAvatar(child)) {
+            CGRect avatar = child.frame;
+            if (CGRectGetMaxX(avatar) + 8.0 > leftInset && CGRectGetMinX(avatar) < 80) {
+                leftInset = CGRectGetMaxX(avatar) + 8.0 + config.horizontalPadding;
+            }
+            continue;
+        }
+        if (CBIsChrome(child) || !CBIsContent(child)) continue;
+        if (CGRectGetWidth(child.frame) < 8 || CGRectGetHeight(child.frame) < 8) continue;
+        contentUnion = CGRectIsNull(contentUnion) ? child.frame : CGRectUnion(contentUnion, child.frame);
+    }
+
+    CGRect rect;
+    if (config.layout == CBLayoutDynamic && !CGRectIsNull(contentUnion) && CGRectGetWidth(contentUnion) >= 40) {
+        rect = CGRectMake(CGRectGetMinX(contentUnion) - config.horizontalPadding,
+                          CGRectGetMinY(contentUnion) - config.verticalPadding,
+                          CGRectGetWidth(contentUnion) + 2 * config.horizontalPadding,
+                          CGRectGetHeight(contentUnion) + 2 * config.verticalPadding);
+        if (CGRectGetMinX(rect) < leftInset) rect.origin.x = leftInset;
+    } else {
+        rect = CGRectMake(leftInset,
+                          config.verticalPadding,
+                          content.bounds.size.width - leftInset - config.horizontalPadding,
+                          content.bounds.size.height - 2 * config.verticalPadding);
+    }
+    if (CGRectGetWidth(rect) < 20 || CGRectGetHeight(rect) < 16) return;
+    if (CGRectGetMaxX(rect) > content.bounds.size.width) rect.size.width = content.bounds.size.width - CGRectGetMinX(rect);
+
+    UIView *bubble = [content viewWithTag:CBBubbleTag];
+    if (!bubble) {
+        bubble = [[UIView alloc] initWithFrame:rect];
+        bubble.tag = CBBubbleTag;
+        bubble.userInteractionEnabled = NO;
+        [content insertSubview:bubble atIndex:0];
+    }
+    bubble.frame = rect;
+    bubble.backgroundColor = CBColor(config);
+    bubble.layer.cornerRadius = config.radius;
+    if (config.continuousCorners) bubble.layer.cornerCurve = kCACornerCurveContinuous;
+    if (config.outlineColor && config.outlineWidth > 0) {
+        bubble.layer.borderColor = config.outlineColor.CGColor;
+        bubble.layer.borderWidth = config.outlineWidth;
+    } else {
+        bubble.layer.borderWidth = 0;
+    }
+    CBEnsureBlur(bubble, config);
+}
+
+static void CBInstallHooks(void) {
+    static BOOL installed = NO;
+    if (installed) return;
+    installed = YES;
+
+    Class cellClass = NSClassFromString(@"DCDMessageTableViewCell");
+    if (!cellClass) return;
+
+    SEL layoutSel = @selector(layoutSubviews);
+    Method layoutMethod = class_getInstanceMethod(cellClass, layoutSel);
+    if (layoutMethod) {
+        IMP original = method_getImplementation(layoutMethod);
+        IMP replacement = imp_implementationWithBlock(^(id self) {
+            ((void (*)(id, SEL))original)(self, layoutSel);
+            CBLayoutCell(self);
+        });
+        if (!class_addMethod(cellClass, layoutSel, replacement, method_getTypeEncoding(layoutMethod))) {
+            method_setImplementation(layoutMethod, replacement);
+        }
+    }
+
+    SEL configureSel = NSSelectorFromString(@"configureWithViewModel:viewReusePoolManager:actionManager:");
+    Method configureMethod = class_getInstanceMethod(cellClass, configureSel);
+    if (configureMethod) {
+        IMP original = method_getImplementation(configureMethod);
+        IMP replacement = imp_implementationWithBlock(^(id self, id arg1, id arg2, id arg3) {
+            ((void (*)(id, SEL, id, id, id))original)(self, configureSel, arg1, arg2, arg3);
+            CBLayoutCell(self);
+        });
+        if (!class_addMethod(cellClass, configureSel, replacement, method_getTypeEncoding(configureMethod))) {
+            method_setImplementation(configureMethod, replacement);
+        }
+    }
+}
+
+static NSUInteger CBRefreshVisibleCells(void) {
+    NSUInteger count = 0;
+    Class cellClass = NSClassFromString(@"DCDMessageTableViewCell");
+    if (!cellClass) return 0;
+    NSMutableArray<UIView *> *stack = [NSMutableArray array];
+    for (UIWindow *window in [UIApplication sharedApplication].windows) [stack addObject:window];
+    while (stack.count) {
+        UIView *view = stack.lastObject;
+        [stack removeLastObject];
+        if ([view isKindOfClass:[UITableView class]]) {
+            for (UITableViewCell *cell in [(UITableView *)view visibleCells]) {
+                if ([cell isKindOfClass:cellClass]) {
+                    CBLayoutCell(cell);
+                    count++;
+                }
+            }
+        }
+        [stack addObjectsFromArray:view.subviews];
+    }
+    return count;
+}
+
+static CGFloat CBNum(NSDictionary *dict, NSString *key, CGFloat fallback) {
+    id value = dict[key];
+    return [value isKindOfClass:[NSNumber class]] ? [value doubleValue] : fallback;
+}
+
+static void CBApplyAppearance(NSDictionary *dict) {
+    CBAppearance *config = CBConfig;
+    NSString *hex = [dict[@"color"] isKindOfClass:[NSString class]] ? dict[@"color"] : nil;
+    if (hex.length >= 6) {
+        NSString *clean = [[hex lowercaseString] stringByReplacingOccurrencesOfString:@"#" withString:@""];
+        unsigned int rgb = 0;
+        if (clean.length >= 6 && [[NSScanner scannerWithString:[clean substringToIndex:6]] scanHexInt:&rgb]) {
+            config.red = ((rgb >> 16) & 0xFF) / 255.0;
+            config.green = ((rgb >> 8) & 0xFF) / 255.0;
+            config.blue = (rgb & 0xFF) / 255.0;
+        }
+        if (clean.length >= 8) {
+            unsigned int alpha = 0;
+            if ([[NSScanner scannerWithString:[clean substringWithRange:NSMakeRange(6, 2)]] scanHexInt:&alpha]) {
+                config.alpha = alpha / 255.0;
+            }
+        }
+    }
+    if (dict[@"opacity"]) config.alpha = MIN(MAX(CBNum(dict, @"opacity", config.alpha), 0), 1);
+    if (dict[@"radius"]) config.radius = MIN(MAX(CBNum(dict, @"radius", config.radius), 0), 40);
+    if (dict[@"horizontalPadding"]) config.horizontalPadding = MIN(MAX(CBNum(dict, @"horizontalPadding", config.horizontalPadding), 0), 40);
+    if (dict[@"verticalPadding"]) config.verticalPadding = MIN(MAX(CBNum(dict, @"verticalPadding", config.verticalPadding), 0), 40);
+    if (dict[@"blur"]) config.blurRadius = MIN(MAX(CBNum(dict, @"blur", config.blurRadius), 0), 40);
+    if (dict[@"layout"]) config.layout = [dict[@"layout"] isEqualToString:@"card"] ? CBLayoutCard : CBLayoutDynamic;
+    if (dict[@"continuousCorners"]) config.continuousCorners = [dict[@"continuousCorners"] boolValue];
+    if (dict[@"outlineWidth"]) config.outlineWidth = MIN(MAX(CBNum(dict, @"outlineWidth", 0), 0), 6);
+    if ([dict[@"outlineColor"] isKindOfClass:[NSString class]]) {
+        NSString *clean = [dict[@"outlineColor"] stringByReplacingOccurrencesOfString:@"#" withString:@""];
+        unsigned int rgb = 0;
+        if (clean.length >= 6 && [[NSScanner scannerWithString:[clean substringToIndex:6]] scanHexInt:&rgb]) {
+            config.outlineColor = [UIColor colorWithRed:((rgb >> 16) & 0xFF) / 255.0
+                                                  green:((rgb >> 8) & 0xFF) / 255.0
+                                                   blue:(rgb & 0xFF) / 255.0
+                                                  alpha:1.0];
+        }
+    }
+}
+
+@interface CBPlugin : NSObject
+- (void)start:(id)scope;
+- (void)stop:(id)scope;
+@end
+
+@implementation CBPlugin
+
+- (void)start:(id)scope {
+    CBConfig = [[CBAppearance alloc] init];
+    CBInstallHooks();
+
+    RegisterNativeMethod(@"liver.chat-bubbles.setAppearance", ^id(NSArray *args) {
+        if (args.count < 1) return @{@"ok": @NO};
+        NSDictionary *dict = [args[0] isKindOfClass:[NSDictionary class]] ? args[0] : nil;
+        if (!dict && [args[0] isKindOfClass:[NSString class]]) {
+            NSData *data = [(NSString *)args[0] dataUsingEncoding:NSUTF8StringEncoding];
+            dict = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        }
+        if (![dict isKindOfClass:[NSDictionary class]]) return @{@"ok": @NO};
+        CBApplyAppearance(dict);
+        NSUInteger refreshed = CBRefreshVisibleCells();
+        return @{@"ok": @YES, @"refreshed": @(refreshed)};
+    });
+    RegisterNativeMethod(@"liver.chat-bubbles.refresh", ^id(NSArray *args) {
+        return @{@"refreshed": @(CBRefreshVisibleCells())};
+    });
+    RegisterNativeMethod(@"liver.chat-bubbles.status", ^id(NSArray *args) {
+        CBAppearance *c = CBConfig;
+        return @{
+            @"installed": @(NSClassFromString(@"DCDMessageTableViewCell") != nil),
+            @"radius": @(c.radius),
+            @"alpha": @(c.alpha),
+            @"layout": c.layout == CBLayoutCard ? @"card" : @"dynamic",
+            @"visibleCells": @(CBRefreshVisibleCells()),
+        };
+    });
+
+    NSLog(@"[ChatBubbles] started, cell=%@",
+          NSClassFromString(@"DCDMessageTableViewCell") ? @"found" : @"missing");
+}
+
+- (void)stop:(id)scope {
+    UnregisterNativeMethod(@"liver.chat-bubbles.setAppearance");
+    UnregisterNativeMethod(@"liver.chat-bubbles.refresh");
+    UnregisterNativeMethod(@"liver.chat-bubbles.status");
+}
+
+@end
+
+extern "C" __attribute__((visibility("default"))) id ValencedPluginMain(void) {
+    return [[CBPlugin alloc] init];
+}
+
+NS_ASSUME_NONNULL_END

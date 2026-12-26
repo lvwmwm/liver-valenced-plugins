@@ -1,6 +1,6 @@
-# Throwaway branch workflow: builds the iOS Liquid Glass native plugin with Theos on Linux.
+# Throwaway branch workflow: builds the iOS Chat Bubbles native plugin with Theos on Linux.
 
-name: Build Liquid Glass (iOS)
+name: Build Chat Bubbles (iOS)
 
 on:
   push:
@@ -34,19 +34,17 @@ jobs:
           curl -fSL -o "$THEOS/bin/ldid" "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_$(uname -m)"
           chmod +x "$THEOS/bin/ldid"
 
-      - name: Build dylibs and packages
+      - name: Build dylib and package
+        working-directory: plugins/chat-bubbles
         run: |
-          make -C plugins/liquid-glass package
-          make -C plugins/native-probe package
-          file plugins/liquid-glass/LiquidGlass.dylib plugins/native-probe/probe.dylib
-          ls -la plugins/liquid-glass plugins/native-probe
+          make package
+          file plugin.dylib
+          ls -la
 
       - uses: actions/upload-artifact@v7
         with:
-          name: liquid-glass-ios
+          name: chat-bubbles-ios
           path: |
-            plugins/liquid-glass/liver.liquid-glass@*.zip
-            plugins/liquid-glass/LiquidGlass.dylib
-            plugins/native-probe/liver.native-probe@*.zip
-            plugins/native-probe/probe.dylib
+            plugins/chat-bubbles/liver.chat-bubbles@*.zip
+            plugins/chat-bubbles/plugin.dylib
           if-no-files-found: error
