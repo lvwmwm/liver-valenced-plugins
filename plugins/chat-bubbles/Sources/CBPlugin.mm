@@ -68,6 +68,7 @@ static CBAppearance *CBConfig = nil;
 static NSUInteger CBLaidOutCount = 0;
 static NSString *CBLaidOutStatus = @"";
 static NSUInteger CBBubbleCount = 0;
+static NSUInteger CBCellCount = 0;
 static NSArray<NSString *> *CBSeenClasses = nil;
 static NSUInteger CBWindowCount = 0;
 
@@ -210,10 +211,13 @@ static NSUInteger CBRefreshVisibleCells(void) {
             [stack removeLastObject];
             NSString *name = NSStringFromClass([view class]);
             NSString *lower = name.lowercaseString;
-            if (seenClasses.count < 60) [seenClasses addObject:name];
+            BOOL interesting = [lower containsString:@"dcd"] || [lower containsString:@"message"] ||
+                               [lower containsString:@"cell"] || [lower containsString:@"table"];
+            if (interesting || seenClasses.count < 60) [seenClasses addObject:name];
             BOOL isCell = (cellClass && [view isKindOfClass:cellClass]) ||
                           [lower containsString:@"messagetableviewcell"] ||
-                          [lower containsString:@"messagecell"];
+                          [lower containsString:@"messagecell"] ||
+                          [lower containsString:@"basemessagecomponentview"];
             if (isCell && [view isKindOfClass:[UIView class]]) {
                 CBLayoutCell(view);
                 count++;
@@ -227,7 +231,23 @@ static NSUInteger CBRefreshVisibleCells(void) {
         NSLog(@"[ChatBubbles] refresh exception: %@: %@", exception.name, exception.reason);
     }
     CBBubbleCount = bubbles;
+    CBCellCount = count;
     return count;
+}
+
+static void CBCopyStatus(BOOL onlyWhenCells) {
+    static NSTimeInterval lastCopy = 0;
+    NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+    if (onlyWhenCells && CBCellCount == 0) return;
+    if (now - lastCopy < 5.0) return;
+    lastCopy = now;
+    NSUInteger cells = CBRefreshVisibleCells();
+    NSString *summary = [NSString stringWithFormat:@"[ChatBubbles] status windows=%lu cells=%lu bubbles=%lu laidOut=%lu classes=%@ %@",
+                         (unsigned long)CBWindowCount, (unsigned long)cells,
+                         (unsigned long)CBBubbleCount, (unsigned long)CBLaidOutCount,
+                         CBSeenClasses ?: @[], CBLaidOutStatus];
+    CBClipboard(summary);
+    CBLog(summary.UTF8String);
 }
 
 static CGFloat CBNum(NSDictionary *dict, NSString *key, CGFloat fallback) {
@@ -285,15 +305,7 @@ static void CBApplyAppearance(NSDictionary *dict) {
     CBClipboard(@"[ChatBubbles] native start v1.0.8");
     CBConfig = [[CBAppearance alloc] init];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        NSString *summary = [NSString stringWithFormat:@"[ChatBubbles] status windows=%lu cells=%lu bubbles=%lu laidOut=%lu classes=%@ %@",
-                             (unsigned long)CBWindowCount,
-                             (unsigned long)CBRefreshVisibleCells(), (unsigned long)CBBubbleCount,
-                             (unsigned long)CBLaidOutCount, CBSeenClasses ?: @[],
-                             CBLaidOutStatus];
-        CBClipboard(summary);
-        CBLog(summary.UTF8String);
-    });
+                   dispatch_get_main_queue(), ^{ CBCopyStatus(NO); });
 
     RegisterNativeMethod(@"liver.chat-bubbles.setAppearance", ^id(NSArray *args) {
         if (args.count < 1) return @{@"ok": @NO};
@@ -308,7 +320,9 @@ static void CBApplyAppearance(NSDictionary *dict) {
         return @{@"ok": @YES, @"refreshed": @(refreshed)};
     });
     RegisterNativeMethod(@"liver.chat-bubbles.refresh", ^id(NSArray *args) {
-        return @{@"refreshed": @(CBRefreshVisibleCells())};
+        NSUInteger refreshed = CBRefreshVisibleCells();
+        CBCopyStatus(YES);
+        return @{@"refreshed": @(refreshed), @"bubbles": @(CBBubbleCount)};
     });
     RegisterNativeMethod(@"liver.chat-bubbles.status", ^id(NSArray *args) {
         CBAppearance *c = CBConfig;
