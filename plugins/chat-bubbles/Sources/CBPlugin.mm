@@ -66,6 +66,8 @@ typedef NS_ENUM(NSInteger, CBLayout) {
 @end
 
 static CBAppearance *CBConfig = nil;
+static NSUInteger CBLaidOutCount = 0;
+static NSString *CBLaidOutStatus = @"";
 
 static UIColor *CBColor(CBAppearance *config) {
     return [UIColor colorWithRed:config.red green:config.green blue:config.blue alpha:config.alpha];
@@ -174,14 +176,13 @@ static void CBLayoutCell(id cell) {
         bubble.layer.borderWidth = 0;
     }
     CBEnsureBlur(bubble, config);
-        static NSUInteger laidOut = 0;
-        if (laidOut < 5) {
-            laidOut++;
-            NSString *info = [NSString stringWithFormat:@"[ChatBubbles] laidOut=%lu rect=%.0fx%.0f@%.0f,%.0f color=(%.2f,%.2f,%.2f,%.2f)",
-                              (unsigned long)laidOut, rect.size.width, rect.size.height,
-                              rect.origin.x, rect.origin.y, config.red, config.green, config.blue, config.alpha];
-            CBLog(info.UTF8String);
-            CBClipboard(info);
+        CBLaidOutCount++;
+        if (CBLaidOutCount <= 5) {
+            CBLaidOutStatus = [NSString stringWithFormat:@"[ChatBubbles] laidOut=%lu rect=%.0fx%.0f@%.0f,%.0f color=(%.2f,%.2f,%.2f,%.2f)",
+                               (unsigned long)CBLaidOutCount, rect.size.width, rect.size.height,
+                               rect.origin.x, rect.origin.y, config.red, config.green, config.blue, config.alpha];
+            CBLog(CBLaidOutStatus.UTF8String);
+            CBClipboard(CBLaidOutStatus);
         }
     } @catch (NSException *exception) {
         CBLog("layout exception");
@@ -199,18 +200,19 @@ static void CBInstallHooks(void) {
     if (!cellClass) return;
 
     SEL layoutSel = @selector(layoutSubviews);
-    Method layoutMethod = class_getInstanceMethod(cellClass, layoutSel);
-    CBLog(layoutMethod ? "layout method found" : "layout method missing");
+    Method layoutMethod = class_getInstanceMethod([UIView class], layoutSel);
+    CBLog(layoutMethod ? "UIView layout method found" : "UIView layout method missing");
     if (layoutMethod) {
         IMP original = method_getImplementation(layoutMethod);
         IMP replacement = imp_implementationWithBlock(^(id self) {
             ((void (*)(id, SEL))original)(self, layoutSel);
-            if ([NSThread isMainThread]) CBLayoutCell(self);
-            else dispatch_async(dispatch_get_main_queue(), ^{ CBLayoutCell(self); });
+            if ([self isKindOfClass:cellClass]) {
+                if ([NSThread isMainThread]) CBLayoutCell(self);
+                else dispatch_async(dispatch_get_main_queue(), ^{ CBLayoutCell(self); });
+            }
         });
-        BOOL added = class_addMethod(cellClass, layoutSel, replacement, method_getTypeEncoding(layoutMethod));
-        if (!added) method_setImplementation(layoutMethod, replacement);
-        CBLog(added ? "layout hook added" : "layout hook replaced");
+        method_setImplementation(layoutMethod, replacement);
+        CBLog("UIView layout hook installed");
     }
     } @catch (NSException *exception) {
         CBLog("hook exception");
@@ -303,6 +305,13 @@ static void CBApplyAppearance(NSDictionary *dict) {
     CBConfig = [[CBAppearance alloc] init];
     CBInstallHooks();
     CBClipboard(@"[ChatBubbles] native installed");
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        NSString *summary = [NSString stringWithFormat:@"[ChatBubbles] status laidOut=%lu %@",
+                             (unsigned long)CBLaidOutCount, CBLaidOutStatus];
+        CBClipboard(summary);
+        CBLog(summary.UTF8String);
+    });
 
     RegisterNativeMethod(@"liver.chat-bubbles.setAppearance", ^id(NSArray *args) {
         if (args.count < 1) return @{@"ok": @NO};
