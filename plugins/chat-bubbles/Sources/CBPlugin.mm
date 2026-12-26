@@ -176,23 +176,11 @@ static void CBInstallHooks(void) {
         IMP original = method_getImplementation(layoutMethod);
         IMP replacement = imp_implementationWithBlock(^(id self) {
             ((void (*)(id, SEL))original)(self, layoutSel);
-            CBLayoutCell(self);
+            if ([NSThread isMainThread]) CBLayoutCell(self);
+            else dispatch_async(dispatch_get_main_queue(), ^{ CBLayoutCell(self); });
         });
         if (!class_addMethod(cellClass, layoutSel, replacement, method_getTypeEncoding(layoutMethod))) {
             method_setImplementation(layoutMethod, replacement);
-        }
-    }
-
-    SEL configureSel = NSSelectorFromString(@"configureWithViewModel:viewReusePoolManager:actionManager:");
-    Method configureMethod = class_getInstanceMethod(cellClass, configureSel);
-    if (configureMethod) {
-        IMP original = method_getImplementation(configureMethod);
-        IMP replacement = imp_implementationWithBlock(^(id self, id arg1, id arg2, id arg3) {
-            ((void (*)(id, SEL, id, id, id))original)(self, configureSel, arg1, arg2, arg3);
-            CBLayoutCell(self);
-        });
-        if (!class_addMethod(cellClass, configureSel, replacement, method_getTypeEncoding(configureMethod))) {
-            method_setImplementation(configureMethod, replacement);
         }
     }
     } @catch (NSException *exception) {
