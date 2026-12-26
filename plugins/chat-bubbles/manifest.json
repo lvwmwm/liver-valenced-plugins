@@ -6,7 +6,7 @@
 	"author": "Livie <755950362342457384>",
 	"contributors": [],
 	"icon": "ChatBubbleIcon",
-	"version": "1.0.2",
+	"version": "1.0.3",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
@@ -16,7 +16,6 @@
 		}
 	},
 	"dist": {
-		"script": "index.js",
 		"ios": {
 			"path": "plugin.dylib"
 		}
