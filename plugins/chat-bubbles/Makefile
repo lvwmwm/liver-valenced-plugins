@@ -1,5 +1,5 @@
 PLUGIN_ID := liver.chat-bubbles
-VERSION := 1.0.7
+VERSION := 1.0.8
 TARGET := plugin
 THEOS ?= $(HOME)/theos
 

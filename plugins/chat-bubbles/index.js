@@ -62,6 +62,12 @@
             cleanup(() => store.removeChangeListener(apply))
           }
           apply()
+          var interval = setInterval(function () {
+            try {
+              native.callNativeMethod('liver.chat-bubbles.refresh', [])
+            } catch (e) {}
+          }, 800)
+          cleanup(() => clearInterval(interval))
         } catch (e) {}
       }, 2500)
       cleanup(() => clearTimeout(timer))

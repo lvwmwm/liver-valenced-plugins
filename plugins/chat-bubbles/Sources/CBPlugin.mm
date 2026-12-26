@@ -1,7 +1,6 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import "CBBridge.h"
-#import <objc/runtime.h>
 #include <stdio.h>
 #include <time.h>
 #include <stdlib.h>
@@ -68,6 +67,7 @@ typedef NS_ENUM(NSInteger, CBLayout) {
 static CBAppearance *CBConfig = nil;
 static NSUInteger CBLaidOutCount = 0;
 static NSString *CBLaidOutStatus = @"";
+static NSUInteger CBBubbleCount = 0;
 
 static UIColor *CBColor(CBAppearance *config) {
     return [UIColor colorWithRed:config.red green:config.green blue:config.blue alpha:config.alpha];
@@ -190,39 +190,13 @@ static void CBLayoutCell(id cell) {
     }
 }
 
-static void CBInstallHooks(void) {
-    static BOOL installed = NO;
-    if (installed) return;
-    installed = YES;
-    @try {
-    Class cellClass = NSClassFromString(@"DCDMessageTableViewCell");
-    CBLog(cellClass ? "cell class found" : "cell class missing");
-    if (!cellClass) return;
-
-    SEL configSel = NSSelectorFromString(@"configureSubviews");
-    Method configMethod = class_getInstanceMethod(cellClass, configSel);
-    CBLog(configMethod ? "configureSubviews found" : "configureSubviews missing");
-    if (configMethod) {
-        IMP original = method_getImplementation(configMethod);
-        IMP replacement = imp_implementationWithBlock(^(id self) {
-            ((void (*)(id, SEL))original)(self, configSel);
-            dispatch_async(dispatch_get_main_queue(), ^{ CBLayoutCell(self); });
-        });
-        method_setImplementation(configMethod, replacement);
-        CBLog("configureSubviews hook installed");
-    }
-    } @catch (NSException *exception) {
-        CBLog("hook exception");
-        NSLog(@"[ChatBubbles] hook exception: %@: %@", exception.name, exception.reason);
-    }
-}
-
 static NSUInteger CBRefreshVisibleCells(void) {
     if (![NSThread isMainThread]) {
         dispatch_async(dispatch_get_main_queue(), ^{ CBRefreshVisibleCells(); });
         return 0;
     }
     NSUInteger count = 0;
+    NSUInteger bubbles = 0;
     Class cellClass = NSClassFromString(@"DCDMessageTableViewCell");
     if (!cellClass) return 0;
     @try {
@@ -236,6 +210,7 @@ static NSUInteger CBRefreshVisibleCells(void) {
                     if ([cell isKindOfClass:cellClass]) {
                         CBLayoutCell(cell);
                         count++;
+                        if ([cell.contentView viewWithTag:CBBubbleTag]) bubbles++;
                     }
                 }
             }
@@ -244,6 +219,7 @@ static NSUInteger CBRefreshVisibleCells(void) {
     } @catch (NSException *exception) {
         NSLog(@"[ChatBubbles] refresh exception: %@: %@", exception.name, exception.reason);
     }
+    CBBubbleCount = bubbles;
     return count;
 }
 
@@ -299,12 +275,12 @@ static void CBApplyAppearance(NSDictionary *dict) {
 
 - (void)start:(id)scope {
     CBLog("start entered");
-    CBClipboard(@"[ChatBubbles] native start v1.0.7");
+    CBClipboard(@"[ChatBubbles] native start v1.0.8");
     CBConfig = [[CBAppearance alloc] init];
-    CBInstallHooks();
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        NSString *summary = [NSString stringWithFormat:@"[ChatBubbles] status laidOut=%lu %@",
+        NSString *summary = [NSString stringWithFormat:@"[ChatBubbles] status cells=%lu bubbles=%lu laidOut=%lu %@",
+                             (unsigned long)CBRefreshVisibleCells(), (unsigned long)CBBubbleCount,
                              (unsigned long)CBLaidOutCount, CBLaidOutStatus];
         CBClipboard(summary);
         CBLog(summary.UTF8String);
