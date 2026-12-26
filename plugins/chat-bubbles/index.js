@@ -58,4 +58,6 @@
       plugin.requireReload()
     },
   })
+
+  return exports
 })({})
