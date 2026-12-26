@@ -68,6 +68,7 @@ static CBAppearance *CBConfig = nil;
 static NSUInteger CBLaidOutCount = 0;
 static NSString *CBLaidOutStatus = @"";
 static NSUInteger CBBubbleCount = 0;
+static NSArray<NSString *> *CBSeenClasses = nil;
 
 static UIColor *CBColor(CBAppearance *config) {
     return [UIColor colorWithRed:config.red green:config.green blue:config.blue alpha:config.alpha];
@@ -198,24 +199,30 @@ static NSUInteger CBRefreshVisibleCells(void) {
     NSUInteger count = 0;
     NSUInteger bubbles = 0;
     Class cellClass = NSClassFromString(@"DCDMessageTableViewCell");
-    if (!cellClass) return 0;
+    NSMutableSet<NSString *> *seenClasses = [NSMutableSet set];
     @try {
         NSMutableArray<UIView *> *stack = [NSMutableArray array];
         for (UIWindow *window in [UIApplication sharedApplication].windows) [stack addObject:window];
         while (stack.count) {
             UIView *view = stack.lastObject;
             [stack removeLastObject];
-            if ([view isKindOfClass:[UITableView class]]) {
-                for (UITableViewCell *cell in [(UITableView *)view visibleCells]) {
-                    if ([cell isKindOfClass:cellClass]) {
-                        CBLayoutCell(cell);
-                        count++;
-                        if ([cell.contentView viewWithTag:CBBubbleTag]) bubbles++;
-                    }
-                }
+            NSString *name = NSStringFromClass([view class]);
+            NSString *lower = name.lowercaseString;
+            if ([lower containsString:@"messagecell"] || [lower containsString:@"messagetableviewcell"]) {
+                [seenClasses addObject:name];
+            }
+            BOOL isCell = (cellClass && [view isKindOfClass:cellClass]) ||
+                          [lower containsString:@"messagetableviewcell"] ||
+                          [lower containsString:@"messagecell"];
+            if (isCell && [view isKindOfClass:[UIView class]]) {
+                CBLayoutCell(view);
+                count++;
+                UIView *content = [view respondsToSelector:@selector(contentView)] ? [view performSelector:@selector(contentView)] : nil;
+                if ((content && [content viewWithTag:CBBubbleTag]) || [view viewWithTag:CBBubbleTag]) bubbles++;
             }
             [stack addObjectsFromArray:view.subviews];
         }
+        CBSeenClasses = [[seenClasses allObjects] sortedArrayUsingSelector:@selector(compare:)];
     } @catch (NSException *exception) {
         NSLog(@"[ChatBubbles] refresh exception: %@: %@", exception.name, exception.reason);
     }
@@ -279,9 +286,10 @@ static void CBApplyAppearance(NSDictionary *dict) {
     CBConfig = [[CBAppearance alloc] init];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        NSString *summary = [NSString stringWithFormat:@"[ChatBubbles] status cells=%lu bubbles=%lu laidOut=%lu %@",
+        NSString *summary = [NSString stringWithFormat:@"[ChatBubbles] status cells=%lu bubbles=%lu laidOut=%lu classes=%@ %@",
                              (unsigned long)CBRefreshVisibleCells(), (unsigned long)CBBubbleCount,
-                             (unsigned long)CBLaidOutCount, CBLaidOutStatus];
+                             (unsigned long)CBLaidOutCount, CBSeenClasses ?: @[],
+                             CBLaidOutStatus];
         CBClipboard(summary);
         CBLog(summary.UTF8String);
     });
@@ -309,6 +317,7 @@ static void CBApplyAppearance(NSDictionary *dict) {
             @"alpha": @(c.alpha),
             @"layout": c.layout == CBLayoutCard ? @"card" : @"dynamic",
             @"visibleCells": @(CBRefreshVisibleCells()),
+            @"classes": CBSeenClasses ?: @[],
         };
     });
 
