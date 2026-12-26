@@ -1,5 +1,5 @@
 PLUGIN_ID := liver.chat-bubbles
-VERSION := 1.0.11
+VERSION := 1.0.12
 TARGET := plugin
 THEOS ?= $(HOME)/theos
 
@@ -14,7 +14,7 @@ TARGET_FLAG := -arch arm64 -miphoneos-version-min=14.0
 endif
 
 LDID := $(firstword $(wildcard $(THEOS)/bin/ldid) $(shell command -v ldid 2>/dev/null))
-FLAGS := $(TARGET_FLAG) -isysroot $(SDK) -fobjc-arc -fblocks -O2 -Wall -Wno-deprecated-declarations -Wno-unused-parameter -IHeaders
+FLAGS := $(TARGET_FLAG) -isysroot $(SDK) -fobjc-arc -fblocks -O2 -Wall -Wno-deprecated-declarations -Wno-unused-parameter -IHeaders -DCHAT_BUBBLES_VERSION='@"$(VERSION)"'
 
 .PHONY: all package clean
 

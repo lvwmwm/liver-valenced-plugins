@@ -5,6 +5,10 @@
 #include <time.h>
 #include <stdlib.h>
 
+#ifndef CHAT_BUBBLES_VERSION
+#define CHAT_BUBBLES_VERSION @"dev"
+#endif
+
 static void CBLog(const char *stage) {
     const char *tmp = getenv("TMPDIR");
     char path[512];
@@ -238,7 +242,7 @@ static NSUInteger CBRefreshVisibleCells(void) {
 static void CBCopyStatus(BOOL onlyWhenCells) {
     static NSTimeInterval lastCopy = 0;
     NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
-    if (onlyWhenCells && CBCellCount == 0) return;
+    (void)onlyWhenCells;
     if (now - lastCopy < 5.0) return;
     lastCopy = now;
     NSUInteger cells = CBRefreshVisibleCells();
@@ -302,7 +306,7 @@ static void CBApplyAppearance(NSDictionary *dict) {
 
 - (void)start:(id)scope {
     CBLog("start entered");
-    CBClipboard(@"[ChatBubbles] native start v1.0.8");
+    CBClipboard([NSString stringWithFormat:@"[ChatBubbles] native start %@", CHAT_BUBBLES_VERSION]);
     CBConfig = [[CBAppearance alloc] init];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{ CBCopyStatus(NO); });
