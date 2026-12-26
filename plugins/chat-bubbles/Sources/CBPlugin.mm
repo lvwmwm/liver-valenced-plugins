@@ -2,6 +2,23 @@
 #import <UIKit/UIKit.h>
 #import "CBBridge.h"
 #import <objc/runtime.h>
+#include <stdio.h>
+#include <time.h>
+#include <stdlib.h>
+
+static void CBLog(const char *stage) {
+    const char *tmp = getenv("TMPDIR");
+    char path[512];
+    snprintf(path, sizeof(path), "%s/valenced-chat-bubbles.log", tmp && *tmp ? tmp : "/tmp");
+    FILE *f = fopen(path, "a");
+    if (!f) return;
+    fprintf(f, "[%lld] %s\n", (long long)time(NULL), stage);
+    fclose(f);
+}
+
+static void CBClipboard(NSString *text) {
+    @try { [UIPasteboard generalPasteboard].string = text; } @catch (NSException *e) {}
+}
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -157,7 +174,17 @@ static void CBLayoutCell(id cell) {
         bubble.layer.borderWidth = 0;
     }
     CBEnsureBlur(bubble, config);
+        static NSUInteger laidOut = 0;
+        if (laidOut < 5) {
+            laidOut++;
+            NSString *info = [NSString stringWithFormat:@"[ChatBubbles] laidOut=%lu rect=%.0fx%.0f@%.0f,%.0f color=(%.2f,%.2f,%.2f,%.2f)",
+                              (unsigned long)laidOut, rect.size.width, rect.size.height,
+                              rect.origin.x, rect.origin.y, config.red, config.green, config.blue, config.alpha];
+            CBLog(info.UTF8String);
+            CBClipboard(info);
+        }
     } @catch (NSException *exception) {
+        CBLog("layout exception");
         NSLog(@"[ChatBubbles] layout exception: %@: %@", exception.name, exception.reason);
     }
 }
@@ -168,10 +195,12 @@ static void CBInstallHooks(void) {
     installed = YES;
     @try {
     Class cellClass = NSClassFromString(@"DCDMessageTableViewCell");
+    CBLog(cellClass ? "cell class found" : "cell class missing");
     if (!cellClass) return;
 
     SEL layoutSel = @selector(layoutSubviews);
     Method layoutMethod = class_getInstanceMethod(cellClass, layoutSel);
+    CBLog(layoutMethod ? "layout method found" : "layout method missing");
     if (layoutMethod) {
         IMP original = method_getImplementation(layoutMethod);
         IMP replacement = imp_implementationWithBlock(^(id self) {
@@ -179,11 +208,12 @@ static void CBInstallHooks(void) {
             if ([NSThread isMainThread]) CBLayoutCell(self);
             else dispatch_async(dispatch_get_main_queue(), ^{ CBLayoutCell(self); });
         });
-        if (!class_addMethod(cellClass, layoutSel, replacement, method_getTypeEncoding(layoutMethod))) {
-            method_setImplementation(layoutMethod, replacement);
-        }
+        BOOL added = class_addMethod(cellClass, layoutSel, replacement, method_getTypeEncoding(layoutMethod));
+        if (!added) method_setImplementation(layoutMethod, replacement);
+        CBLog(added ? "layout hook added" : "layout hook replaced");
     }
     } @catch (NSException *exception) {
+        CBLog("hook exception");
         NSLog(@"[ChatBubbles] hook exception: %@: %@", exception.name, exception.reason);
     }
 }
@@ -269,8 +299,10 @@ static void CBApplyAppearance(NSDictionary *dict) {
 @implementation CBPlugin
 
 - (void)start:(id)scope {
+    CBLog("start entered");
     CBConfig = [[CBAppearance alloc] init];
     CBInstallHooks();
+    CBClipboard(@"[ChatBubbles] native installed");
 
     RegisterNativeMethod(@"liver.chat-bubbles.setAppearance", ^id(NSArray *args) {
         if (args.count < 1) return @{@"ok": @NO};
@@ -311,6 +343,7 @@ static void CBApplyAppearance(NSDictionary *dict) {
 @end
 
 extern "C" __attribute__((visibility("default"))) id ValencedPluginMain(void) {
+    CBLog("ValencedPluginMain");
     return [[CBPlugin alloc] init];
 }
 
