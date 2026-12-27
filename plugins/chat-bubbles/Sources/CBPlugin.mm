@@ -315,22 +315,15 @@ static void CBApplyAppearance(NSDictionary *dict) {
 @end
 
 @implementation CBPlugin {
-    dispatch_source_t _timer;
-    CBMainScanner *_scanner;
+    BOOL _running;
 }
 
 - (void)start:(id)scope {
     CBLog("start entered");
     CBClipboard([NSString stringWithFormat:@"[ChatBubbles] native start %@", CHAT_BUBBLES_VERSION]);
     CBConfig = [[CBAppearance alloc] init];
-    CBCopyStatus(NO);
-    _timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
-    dispatch_source_set_timer(_timer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 10);
-    _scanner = [CBMainScanner shared];
-    dispatch_source_set_event_handler(_timer, ^{
-        [_scanner performSelectorOnMainThread:@selector(scan) withObject:nil waitUntilDone:NO];
-    });
-    dispatch_resume(_timer);
+    _running = YES;
+    [self scheduleTick];
 
     RegisterNativeMethod(@"liver.chat-bubbles.setAppearance", ^id(NSArray *args) {
         if (args.count < 1) return @{@"ok": @NO};
@@ -341,8 +334,8 @@ static void CBApplyAppearance(NSDictionary *dict) {
         }
         if (![dict isKindOfClass:[NSDictionary class]]) return @{@"ok": @NO};
         CBApplyAppearance(dict);
-        NSUInteger refreshed = CBRefreshVisibleCells();
-        return @{@"ok": @YES, @"refreshed": @(refreshed)};
+        [[CBMainScanner shared] performSelectorOnMainThread:@selector(scan) withObject:nil waitUntilDone:NO];
+        return @{@"ok": @YES, @"refreshed": @(CBCellCount)};
     });
     RegisterNativeMethod(@"liver.chat-bubbles.refresh", ^id(NSArray *args) {
         [[CBMainScanner shared] performSelectorOnMainThread:@selector(scan) withObject:nil waitUntilDone:NO];
@@ -365,8 +358,23 @@ static void CBApplyAppearance(NSDictionary *dict) {
           NSClassFromString(@"DCDMessageTableViewCell") ? @"found" : @"missing");
 }
 
+- (void)scheduleTick {
+    if (!_running) return;
+    __weak CBPlugin *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        [weakSelf tick];
+    });
+}
+
+- (void)tick {
+    if (!_running) return;
+    [[CBMainScanner shared] performSelectorOnMainThread:@selector(scan) withObject:nil waitUntilDone:NO];
+    [self scheduleTick];
+}
+
 - (void)stop:(id)scope {
-    if (_timer) { dispatch_source_cancel(_timer); _timer = nil; }
+    _running = NO;
     UnregisterNativeMethod(@"liver.chat-bubbles.setAppearance");
     UnregisterNativeMethod(@"liver.chat-bubbles.refresh");
     UnregisterNativeMethod(@"liver.chat-bubbles.status");
