@@ -150,17 +150,16 @@ static void CBLayoutCell(id cell) {
     }
 
     CGRect rect;
+    rect = CGRectMake(leftInset - 8,
+                      config.verticalPadding + 2,
+                      content.bounds.size.width - leftInset - config.horizontalPadding + 8,
+                      content.bounds.size.height - 2 * config.verticalPadding - 4);
     if (config.layout == CBLayoutDynamic && !CGRectIsNull(contentUnion) && CGRectGetWidth(contentUnion) >= 40) {
-        rect = CGRectMake(CGRectGetMinX(contentUnion) - config.horizontalPadding,
-                          CGRectGetMinY(contentUnion) - config.verticalPadding,
-                          CGRectGetWidth(contentUnion) + 2 * config.horizontalPadding,
-                          CGRectGetHeight(contentUnion) + 2 * config.verticalPadding);
-        if (CGRectGetMinX(rect) < leftInset) rect.origin.x = leftInset;
-    } else {
-        rect = CGRectMake(leftInset,
-                          config.verticalPadding,
-                          content.bounds.size.width - leftInset - config.horizontalPadding,
-                          content.bounds.size.height - 2 * config.verticalPadding);
+        CGRect fitted = CGRectMake(CGRectGetMinX(contentUnion) - config.horizontalPadding,
+                                   CGRectGetMinY(contentUnion) - config.verticalPadding,
+                                   CGRectGetWidth(contentUnion) + 2 * config.horizontalPadding,
+                                   CGRectGetHeight(contentUnion) + 2 * config.verticalPadding);
+        if (fitted.origin.x >= leftInset - 8 && fitted.size.width >= 80) rect = fitted;
     }
     if (CGRectGetWidth(rect) < 20 || CGRectGetHeight(rect) < 16) return;
     if (CGRectGetMaxX(rect) > content.bounds.size.width) rect.size.width = content.bounds.size.width - CGRectGetMinX(rect);
@@ -242,8 +241,8 @@ static NSUInteger CBRefreshVisibleCells(void) {
 static void CBCopyStatus(BOOL onlyWhenCells) {
     static NSTimeInterval lastCopy = 0;
     NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
-    (void)onlyWhenCells;
-    if (now - lastCopy < 5.0) return;
+    if (onlyWhenCells && CBCellCount == 0) return;
+    if (now - lastCopy < 8.0) return;
     lastCopy = now;
     NSUInteger cells = CBRefreshVisibleCells();
     NSString *summary = [NSString stringWithFormat:@"[ChatBubbles] status windows=%lu cells=%lu bubbles=%lu laidOut=%lu classes=%@ %@",
@@ -302,14 +301,22 @@ static void CBApplyAppearance(NSDictionary *dict) {
 - (void)stop:(id)scope;
 @end
 
-@implementation CBPlugin
+@implementation CBPlugin {
+    dispatch_source_t _timer;
+}
 
 - (void)start:(id)scope {
     CBLog("start entered");
     CBClipboard([NSString stringWithFormat:@"[ChatBubbles] native start %@", CHAT_BUBBLES_VERSION]);
     CBConfig = [[CBAppearance alloc] init];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{ CBCopyStatus(NO); });
+    CBCopyStatus(NO);
+    _timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+    dispatch_source_set_timer(_timer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 10);
+    dispatch_source_set_event_handler(_timer, ^{
+        CBRefreshVisibleCells();
+        CBCopyStatus(YES);
+    });
+    dispatch_resume(_timer);
 
     RegisterNativeMethod(@"liver.chat-bubbles.setAppearance", ^id(NSArray *args) {
         if (args.count < 1) return @{@"ok": @NO};
@@ -346,6 +353,7 @@ static void CBApplyAppearance(NSDictionary *dict) {
 }
 
 - (void)stop:(id)scope {
+    if (_timer) { dispatch_source_cancel(_timer); _timer = nil; }
     UnregisterNativeMethod(@"liver.chat-bubbles.setAppearance");
     UnregisterNativeMethod(@"liver.chat-bubbles.refresh");
     UnregisterNativeMethod(@"liver.chat-bubbles.status");
