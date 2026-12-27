@@ -66,6 +66,11 @@ typedef NS_ENUM(NSInteger, CBLayout) {
 }
 @end
 
+@interface CBMainScanner : NSObject
++ (instancetype)shared;
+- (void)scan;
+@end
+
 static CBAppearance *CBConfig = nil;
 static NSUInteger CBLaidOutCount = 0;
 static NSString *CBLaidOutStatus = @"";
@@ -194,7 +199,7 @@ static void CBLayoutCell(id cell) {
 
 static NSUInteger CBRefreshVisibleCells(void) {
     if (![NSThread isMainThread]) {
-        dispatch_async(dispatch_get_main_queue(), ^{ CBRefreshVisibleCells(); });
+        [[CBMainScanner shared] performSelectorOnMainThread:@selector(scan) withObject:nil waitUntilDone:NO];
         return 0;
     }
     NSUInteger count = 0;
@@ -296,8 +301,22 @@ static void CBApplyAppearance(NSDictionary *dict) {
 - (void)stop:(id)scope;
 @end
 
+@implementation CBMainScanner
++ (instancetype)shared {
+    static CBMainScanner *instance = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ instance = [[self alloc] init]; });
+    return instance;
+}
+- (void)scan {
+    CBRefreshVisibleCells();
+    CBCopyStatus(YES);
+}
+@end
+
 @implementation CBPlugin {
     dispatch_source_t _timer;
+    CBMainScanner *_scanner;
 }
 
 - (void)start:(id)scope {
@@ -307,9 +326,9 @@ static void CBApplyAppearance(NSDictionary *dict) {
     CBCopyStatus(NO);
     _timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
     dispatch_source_set_timer(_timer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 10);
+    _scanner = [CBMainScanner shared];
     dispatch_source_set_event_handler(_timer, ^{
-        CBRefreshVisibleCells();
-        CBCopyStatus(YES);
+        [_scanner performSelectorOnMainThread:@selector(scan) withObject:nil waitUntilDone:NO];
     });
     dispatch_resume(_timer);
 
@@ -326,9 +345,8 @@ static void CBApplyAppearance(NSDictionary *dict) {
         return @{@"ok": @YES, @"refreshed": @(refreshed)};
     });
     RegisterNativeMethod(@"liver.chat-bubbles.refresh", ^id(NSArray *args) {
-        NSUInteger refreshed = CBRefreshVisibleCells();
-        CBCopyStatus(YES);
-        return @{@"refreshed": @(refreshed), @"bubbles": @(CBBubbleCount)};
+        [[CBMainScanner shared] performSelectorOnMainThread:@selector(scan) withObject:nil waitUntilDone:NO];
+        return @{@"refreshed": @(CBCellCount), @"bubbles": @(CBBubbleCount)};
     });
     RegisterNativeMethod(@"liver.chat-bubbles.status", ^id(NSArray *args) {
         CBAppearance *c = CBConfig;
