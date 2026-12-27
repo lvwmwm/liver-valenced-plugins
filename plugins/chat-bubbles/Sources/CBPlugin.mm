@@ -43,7 +43,6 @@ typedef NS_ENUM(NSInteger, CBLayout) {
 @property (nonatomic, assign) CGFloat alpha;
 @property (nonatomic, assign) CGFloat blurRadius;
 @property (nonatomic, assign) CBLayout layout;
-@property (nonatomic, assign) BOOL continuousCorners;
 @property (nonatomic, strong, nullable) UIColor *outlineColor;
 @property (nonatomic, assign) CGFloat outlineWidth;
 @end
@@ -61,7 +60,6 @@ typedef NS_ENUM(NSInteger, CBLayout) {
         _alpha = 0.40;
         _blurRadius = 0;
         _layout = CBLayoutDynamic;
-        _continuousCorners = YES;
         _outlineWidth = 0;
     }
     return self;
@@ -121,7 +119,6 @@ static void CBEnsureBlur(UIView *bubble, CBAppearance *config) {
     }
     blur.frame = bubble.bounds;
     blur.layer.cornerRadius = bubble.layer.cornerRadius;
-    if (config.continuousCorners) blur.layer.cornerCurve = kCACornerCurveContinuous;
 }
 
 static void CBLayoutCell(id cell) {
@@ -174,7 +171,6 @@ static void CBLayoutCell(id cell) {
     bubble.frame = rect;
     bubble.backgroundColor = CBColor(config);
     bubble.layer.cornerRadius = config.radius;
-    if (config.continuousCorners) bubble.layer.cornerCurve = kCACornerCurveContinuous;
     if (config.outlineColor && config.outlineWidth > 0) {
         bubble.layer.borderColor = config.outlineColor.CGColor;
         bubble.layer.borderWidth = config.outlineWidth;
@@ -282,7 +278,6 @@ static void CBApplyAppearance(NSDictionary *dict) {
     if (dict[@"verticalPadding"]) config.verticalPadding = MIN(MAX(CBNum(dict, @"verticalPadding", config.verticalPadding), 0), 40);
     if (dict[@"blur"]) config.blurRadius = MIN(MAX(CBNum(dict, @"blur", config.blurRadius), 0), 40);
     if (dict[@"layout"]) config.layout = [dict[@"layout"] isEqualToString:@"card"] ? CBLayoutCard : CBLayoutDynamic;
-    if (dict[@"continuousCorners"]) config.continuousCorners = [dict[@"continuousCorners"] boolValue];
     if (dict[@"outlineWidth"]) config.outlineWidth = MIN(MAX(CBNum(dict, @"outlineWidth", 0), 0), 6);
     if ([dict[@"outlineColor"] isKindOfClass:[NSString class]]) {
         NSString *clean = [dict[@"outlineColor"] stringByReplacingOccurrencesOfString:@"#" withString:@""];
