@@ -37,7 +37,7 @@ export function RoleRow({
 			label={
 				<Text
 					lineClamp={1}
-					variant="text-md/semibold"
+					variant="body-md/semibold"
 					color="interactive-text-active"
 				>
 					{role.name}

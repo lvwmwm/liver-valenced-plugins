@@ -250,7 +250,7 @@ export function ChannelOverwriteRow({
 			label={
 				<Text
 					lineClamp={1}
-					variant="text-md/semibold"
+					variant="body-md/semibold"
 					color="interactive-text-active"
 				>
 					{overwriteSubjectName(guildId, overwrite)}
