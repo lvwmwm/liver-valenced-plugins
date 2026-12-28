@@ -12,7 +12,7 @@
       ],
       "icon": "ShieldUserIcon",
       "channels": {
-        "latest": "1.1.9"
+        "latest": "1.1.10"
       },
       "versions": {
         "1.0.0": {
@@ -58,6 +58,19 @@
           "url": "https://lvwmwm.github.io/liver-valenced-plugins/pool/liver.permission-viewer@1.0.9.zip",
           "sha256": "a364c9138f8ffe5ce7b024c496c80948d9c117eca8e174161532c82db4c7c6fd",
           "size": 8272,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.10": {
+          "url": "https://lvwmwm.github.io/liver-valenced-plugins/pool/liver.permission-viewer@1.1.10.zip",
+          "sha256": "92c57476f098380005d0d30f74657d26c464fa7abaf08884bcfe1cdf3a467d46",
+          "size": 8654,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
