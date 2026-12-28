@@ -25,7 +25,7 @@ export function EmptyState({ title, subtitle }: EmptyStateProps) {
 			</Text>
 			{subtitle ? (
 				<Text
-					variant="text-sm/normal"
+					variant="body-sm/normal"
 					color="text-default"
 					style={styles.centered}
 				>
